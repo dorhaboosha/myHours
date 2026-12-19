@@ -1,7 +1,7 @@
 # myHours --- Spec.md
 
-**גרסה:** 1.0 (2026-12-19)\
-**סטטוס:** טיוטת אפיון לגרסה הראשונה (V1). ההחלטות מרוכזות ביומן ההחלטות (סעיף 20).\
+**גרסה:** 1.1 (2026-12-19)\
+**סטטוס:** אפיון לגרסה הראשונה (V1), כולל החלטות שלב 0 (`docs/discovery.md`). ההחלטות מרוכזות ביומן ההחלטות (סעיף 20).\
 **שפה:** עברית בלבד (RTL) | **אזור זמן ברירת מחדל:** `Asia/Jerusalem`\
 **סוג מוצר:** אפליקציית Web רספונסיבית / PWA\
 **קהל יעד:** משתמש אחד (דור), שעוקב אחרי שעות העבודה שלו
@@ -65,8 +65,14 @@ myHours היא אפליקציה עצמאית, באותה משפחה כמו OurCa
     כל חשבון אחר נדחה, בלי ליצור עבורו משתמש.
 -   Better Auth עם Google, כמו בשאר האפליקציות. Session ארוך, כדי לא להתחבר מחדש כל
     יום.
--   כל טבלה עסקית מפנה למשתמש (`userId`), כדי שאפשר יהיה להוסיף משתמשים בעתיד בלי
-    לשנות את המבנה. ב-V1 אין לכך ממשק.
+-   **`member`:** שורה קבועה אחת עם המפתח `dor`, שנוצרת ב-seed ולא נמחקת. כל טבלה
+    עסקית מפנה ל-`member.key`, ולא לשורת המשתמש של Better Auth. כך החלפת כתובת
+    Google לא מנתקת את הנתונים, ואפשר יהיה להוסיף משתמשים בעתיד בלי לשנות את
+    המבנה. ב-V1 אין לכך ממשק.
+-   **`user`** (Better Auth): רק התחברות, עם `configKey`, כמו ב-OurFinance. כל בקשה
+    בודקת שה-session תקף ושהכתובת עדיין ברשימה, ורק אז מחזירה את `member`.
+-   Google: `prompt: "select_account"`, רק כתובת מאומתת (`email_verified`), הצפנת
+    ה-tokens. Rate limiting של Better Auth עם אחסון במסד הנתונים.
 -   מקביל ל-`OWNER_TELEGRAM_ID` בבוט: רק הבעלים יכול להשתמש.
 
 ------------------------------------------------------------------------
@@ -277,15 +283,17 @@ myHours היא אפליקציה עצמאית, באותה משפחה כמו OurCa
 
 ### 13.1 Stack
 
-כמו OurFinance. הגרסאות המדויקות ייבדקו בשלב 0 (גרסאות בנות שבועיים לפחות).
+כמו OurFinance. הגרסאות המוצעות בטבלה ב-`docs/discovery.md` (סעיף 3): אותן גרסאות כמו
+ב-OurFinance, עם ה-patch האחרון שבן שבועיים לפחות. ייבדקו שוב בתחילת שלב 1.
 
 -   **Runtime:** Node.js 24, npm.
--   **Framework:** Next.js 16 (App Router), React 19.
+-   **Framework:** Next.js 16.4 (App Router), React 19.3.
 -   **Language:** TypeScript 5.9 strict, ESLint, Prettier.
 -   **UI:** Chakra UI 3 עם RTL, `lucide-react`, next-intl.
 -   **Validation:** zod, משותף לטפסים ולשרת.
--   **Dates:** `temporal-polyfill`, כמו ב-OurFinance (ייבדק בשלב 0 מול חישובי אזור
-    הזמן וחול המועד של הבוט).
+-   **Dates:** `temporal-polyfill`, בלי Luxon. נבדק בשלב 0 מול הבוט, בלי אף הבדל.
+    "היום" תמיד `Temporal.Now.plainDateISO(settings.timezone)`, לא `new Date()`. חול
+    המועד מזוהה עם `Intl.DateTimeFormat("en-u-ca-hebrew")`, כמו בבוט.
 -   **Database:** PostgreSQL 16 על Neon Free (פרנקפורט). בפיתוח: PostgreSQL 16
     ב-Docker.
 -   **ORM:** Prisma 7 עם `@prisma/adapter-pg`.
@@ -313,41 +321,67 @@ myHours היא אפליקציה עצמאית, באותה משפחה כמו OurCa
     אינטגרציה (מול Postgres 16), build ו-E2E.
 -   **הריפו `dorhaboosha/myHours` ציבורי**, כמו האחרים. אין בקוד או במסמך כתובות
     דוא"ל, סודות, שם המעסיק או נתוני שעות אמיתיים.
--   כל שלב ב-branch משלו, ומיזוג ל-`main` רק דרך PR. `main` מוגן (ruleset), ואחרי
-    שה-CI קם הוא חובה לפני מיזוג.
+-   כל שלב ב-branch משלו, ומיזוג ל-`main` רק דרך PR. `main` מוגן ב-ruleset "Protect
+    main" (אין מחיקה, אין force push, חובה PR) מלפני ה-PR הראשון, ואחרי שה-CI קם
+    הוא חובה לפני מיזוג. Secret scanning, Push protection ו-Dependabot alerts
+    מופעלים, ו-branches נמחקים אוטומטית אחרי מיזוג.
 
 ------------------------------------------------------------------------
 
-## 14. מודל נתונים מוצע
+## 14. מודל נתונים
 
-זהה לבוט, עם `userId` במקום `telegramId`, כדי שההעברה (סעיף 15) תהיה אחד לאחד.
+אותן טבלאות ושדות כמו בבוט, עם `memberKey` במקום `telegramId`, כדי שההעברה (סעיף
+15) תהיה אחד לאחד. כל הזמנים `timestamptz(3)`; תאריך עבודה `date`.
 
--   **User, Session, Account, Verification, RateLimit:** של Better Auth.
--   **WorkSettings** (שורה אחת למשתמש): `dailyRequiredMinutes`,
+-   **Member:** `key` (מפתח ראשי, `dor`), `createdAt`.
+-   **User, Session, Account, Verification, RateLimit:** של Better Auth. ל-`User` יש
+    `configKey`.
+-   **WorkSettings** (שורה אחת לכל `member`): `dailyRequiredMinutes`,
     `cholHamoedRequiredMinutes?`, `timezone`, `workdays int[]`,
-    `vacationAccrualRate`, `sickAccrualRate`, `vacationBalance`, `sickBalance`,
-    `accrualAnchorAt?`, `accrualAppliedThrough?`.
--   **DailyRecord:** `userId`, `workDate` (date), `recordType` (`WORK`, `SICK`,
+    `vacationAccrualRate`, `sickAccrualRate`, `vacationBalance`, `sickBalance` (כל
+    הארבעה `double precision`, כמו בבוט; בתצוגה עד ספרה אחת אחרי הנקודה),
+    `accrualAnchorAt?`, `accrualAppliedThrough?`, `createdAt` (מועתק מהבוט; הצבירה
+    מתחילה ממנו כשאין עדיין נקודת עוגן).
+-   **DailyRecord:** `memberKey`, `workDate`, `recordType` (`WORK`, `SICK`,
     `VACATION`, `HOLIDAY`, `HOLIDAY_EVE`, `UNPAID_ABSENCE`, `ELECTION`),
     `absencePortion?` (`FULL` / `HALF`), `startTime?` (הכניסה הראשונה),
     `expectedEndTime?`, `endTime?` (היציאה האחרונה; ריק כשיש קטע פתוח),
-    `workedMinutes?`, `creditedMinutes`, `debitedLeaveField?`, `debitedLeaveDays?`.
-    ייחודי על `userId + workDate`.
--   **WorkPeriod:** `dailyRecordId`, `startTime`, `endTime?`. אינדקס ייחודי חלקי:
-    לכל היותר קטע פתוח אחד לרשומה.
--   סוג השדה של היתרות (Float כמו בבוט, או Decimal) ייבדק בשלב 0.
+    `workedMinutes?`, `creditedMinutes`, `debitedLeaveField?` (enum `VACATION` /
+    `SICK`), `debitedLeaveDays?`.
+-   **WorkPeriod:** `dailyRecordId`, `startTime`, `endTime?`.
+
+**אילוצים במסד הנתונים** (בבוט הם רק בקוד):
+
+-   ייחודי על `memberKey + workDate`.
+-   לכל היותר קטע פתוח אחד לרשומה: אינדקס ייחודי חלקי `WHERE end_time IS NULL`.
+-   `CHECK`: רשומת `WORK` בלי `absencePortion`, והיעדרות תמיד עם `absencePortion`.
+-   `CHECK`: `debitedLeaveField` ו-`debitedLeaveDays` שניהם ריקים או שניהם מלאים.
+-   `CHECK`: `creditedMinutes >= 0`, `workedMinutes >= 0`, ובקטע `endTime >= startTime`.
+-   עד 4 קטעים ביום: נאכף בקוד, כמו בבוט, עם בדיקה.
+
+**שדות כפולים:** `startTime`, `endTime` ו-`workedMinutes` ברשומה היומית הם סיכום
+של הקטעים, כמו בבוט. הם מתעדכנים תמיד דרך פונקציה אחת, באותה Transaction כמו הקטעים.
 
 ------------------------------------------------------------------------
 
 ## 15. העברת הנתונים מהבוט
 
--   סקריפט חד-פעמי (`npm run import:bot`) שקורא ממסד הבוט (Neon) דרך
-    `BOT_DATABASE_URL` ומעביר: ההגדרות, היתרות ונתוני הצבירה, כל הרשומות היומיות
-    וכל הקטעים.
--   **בטוח להרצה חוזרת:** מעדכן לפי תאריך ולא יוצר כפילויות, ולא כותב כלום במסד של
-    הבוט.
--   בסוף מדפיס בדיקה: מספר הרשומות והקטעים בשני הצדדים, וסיכום החודש הנוכחי בשניהם.
-    הערכים חייבים להיות זהים.
+-   סקריפט חד-פעמי ומקומי (`npm run import:bot`) שקורא ממסד הבוט (Neon) דרך
+    `BOT_DATABASE_URL`, בחיבור לקריאה בלבד (`default_transaction_read_only=on`).
+    מעביר את הנתונים של בעל הבוט בלבד: ההגדרות (כולל `createdAt`), היתרות ונתוני
+    הצבירה, כל הרשומות היומיות וכל הקטעים. אם במסד הבוט יש יותר משורת הגדרות אחת,
+    נדרש `BOT_OWNER_TELEGRAM_ID`.
+-   **תאריכים ושעות:** את `work_date` קוראים כטקסט (`YYYY-MM-DD`), ואת עמודות הזמן
+    (`timestamp` בלי אזור זמן, שהבוט שומר ב-UTC) קוראים כ-UTC במפורש. ברירת המחדל של
+    `pg` משתמשת באזור הזמן של המחשב, ובמחשב בישראל הייתה מזיזה תאריכים ביום ושעות
+    בשעתיים או שלוש.
+-   **בטוח להרצה חוזרת:** הרשומות מתעדכנות לפי תאריך, והקטעים של כל יום מוחלפים
+    בקטעים של הבוט באותה Transaction.
+-   **בדיקה בסוף ההרצה:** מספר הרשומות והקטעים בשני הצדדים, ולכל חודש נדרש, עבד,
+    זיכוי ויתרה, מחושבים פעם בקוד של הבוט ופעם בקוד של האפליקציה. כל הבדל עוצר את
+    ההרצה.
+-   קודם הרצת ניסיון מול מסד מקומי (שבודקת גם את האילוצים של סעיף 14 מול הנתונים
+    האמיתיים), ורק אחר כך ל-Production, באישור מפורש.
 -   **סדר המעבר:** (1) הרצה ראשונה; (2) עבודה במקביל, כשהאפליקציה היא המקור
     לרישום והבוט רק לבדיקה; (3) אחרי כשבועיים של שימוש תקין, כיבוי הבוט ב-Render.
     מסד הבוט נשמר עד שמוחלט אחרת.
@@ -362,8 +396,8 @@ myHours היא אפליקציה עצמאית, באותה משפחה כמו OurCa
 -   כותרות אבטחה ו-rate limiting של Better Auth עם אחסון במסד, כמו ב-OurFinance.
 -   **גיבוי:** `npm run db:backup` ונוהל שחזור ב-`docs/operations.md` (Neon Free
     שומר רק 6 שעות היסטוריה).
--   `docs/free-tier-limits.md`: המכסות של Vercel, Neon ו-GitHub Actions. ייבדק
-    בשלב 0 כמה פרויקטים מותר ב-Neon Free, כי כבר יש בו כמה.
+-   `docs/free-tier-limits.md`: המכסות של Vercel, Neon ו-GitHub Actions. Neon Free
+    מספיק: עד 100 פרויקטים, ולכל אחד 1GB ו-100 שעות מחשוב בחודש.
 
 ------------------------------------------------------------------------
 
@@ -387,9 +421,8 @@ myHours היא אפליקציה עצמאית, באותה משפחה כמו OurCa
 
 כל שלב ב-branch משלו ומסתיים ב-PR עם בדיקות ירוקות.
 
-0.  **Discovery (בלי קוד):** גרסאות; Better Auth עם כתובת אחת; temporal-polyfill
-    מול חישובי הבוט; מודל הנתונים מול מסד הבוט; המגבלות של Neon Free; תוכנית משימות
-    לכל שלב.
+0.  **Discovery (בלי קוד):** הושלם, `docs/discovery.md`. שם גם תוכנית המשימות
+    המפורטת לכל שלב (סעיף 11).
 1.  **הקמת הפרויקט:** Next.js, TypeScript, Chakra UI RTL, next-intl,
     `app.config.ts`, מבנה תיקיות, כותרות אבטחה, Prettier, ESLint, Vitest,
     Playwright, CI.
@@ -444,13 +477,17 @@ myHours היא אפליקציה עצמאית, באותה משפחה כמו OurCa
 | 2026-12-19 | V1 זהה לבוט בהתנהגות; השיפורים (סעיף 17) רק אחרי ש-V1 עובד. | בקשת המשתמש: קודם אותו דבר, אחר כך תיקונים. |
 | 2026-12-19 | מסך הפתיחה בנוי סביב כפתור התחל / עצור. שאר העיצוב בשיחה נפרדת. | בקשת המשתמש. |
 | 2026-12-19 | פורטים מקומיים: Postgres 5439, E2E 3400. | 5435--5438 ו-3100--3300 תפוסים. |
+| 2026-12-19 | טבלת `member` עם השורה `dor`, וכל הטבלאות העסקיות מפנות אליה; ההתחברות כמו ב-OurFinance, עם rate limiting במסד. | החלפת כתובת Google לא מנתקת את הנתונים; דפוס מוכח ב-OurFinance. |
+| 2026-12-19 | `temporal-polyfill` במקום Luxon; חול המועד עם `Intl`, כמו בבוט. | ניסוי של כמיליון ומאה שישים אלף בדיקות מול הבוט, בלי הבדלים. הלוח העברי לא כלול בגרסה הבסיסית של הספרייה. |
+| 2026-12-19 | `timestamptz`, enum לשדה החיוב, `double precision` ליתרות ולקצב הצבירה, ואילוצי `CHECK` ואינדקס חלקי במסד (סעיף 14). | זהות לבוט בחישוב, ובאג או שאילתה ישירה לא ישמרו יום לא עקבי. |
+| 2026-12-19 | העברת הנתונים: חיבור לקריאה בלבד, `date` כטקסט וזמנים כ-UTC, והשוואת סיכומים לכל חודש בסוף ההרצה (סעיף 15). | ברירת המחדל של `pg` הייתה מזיזה תאריכים ושעות. |
+| 2026-12-19 | הגרסאות של OurFinance, עם ה-patch האחרון שבן שבועיים לפחות; Next.js 16.4.6. | גרסאות שכבר עובדות יחד; Next.js 16.5 חדשה מדי. |
+| 2026-12-19 | `main` מוגן והגדרות האבטחה בריפו מופעלות לפני ה-PR הראשון. | כמו ב-OurFinance. |
 
 ### החלטות פתוחות
 
 -   עיצוב: ניווט, צבע ראשי ולוגו (לפני שלב 5).
 -   שפה: עברית בלבד, כמו שאר האפליקציות (הבוט באנגלית).
--   ספריית התאריכים וסוג שדה היתרות (שלב 0).
--   המגבלות של Neon Free לפרויקט נוסף (שלב 0).
 
 ------------------------------------------------------------------------
 
