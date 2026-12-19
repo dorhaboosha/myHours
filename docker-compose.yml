@@ -1,0 +1,27 @@
+# Local development database. Production uses Neon (Postgres 16, to match).
+name: myhours
+
+services:
+  db:
+    image: postgres:16
+    container_name: myhours-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: myhours
+    ports:
+      # Host port 5439: 5435-5438 are Work Hours Bot's and the other apps', so all can run at once.
+      # On 127.0.0.1 only: not reachable from other machines on the network.
+      - "127.0.0.1:5439:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d myhours"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
