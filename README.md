@@ -39,8 +39,10 @@ npm run dev                # http://localhost:3000
 In `.env`, set `BETTER_AUTH_SECRET` (the command is in `.env.example`), `USER_EMAIL_DOR`
 (the Google account allowed to sign in) and the development OAuth client from the Google
 Cloud project "myHours" (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), whose redirect URI
-is `http://localhost:3000/api/auth/callback/google`. The tests need none of them: they use
-fixed test values and never reach Google.
+is `http://localhost:3000/api/auth/callback/google`. The tests use their own test email
+and never reach Google, but Better Auth still needs `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` set to something: the `replace-me` values from `.env.example` are
+enough.
 
 `npm run db:studio` opens Prisma Studio; `npm run db:down` stops the database (its data
 stays in a Docker volume).
