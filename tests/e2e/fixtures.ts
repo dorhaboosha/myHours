@@ -95,10 +95,12 @@ export const test = base.extend<Fixtures>({
   },
   pageErrors: [
     async ({ page }, use) => {
+      // Each entry says where it came from, so a test can drop an expected console line
+      // without hiding an uncaught exception that happens to have the same words.
       const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
       page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
+        if (message.type() === "error") errors.push(`console: ${message.text()}`);
       });
       await use(errors);
       // Hydration mismatches and other runtime errors fail the test.
@@ -107,6 +109,19 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
 });
+
+/**
+ * Removes the console line the browser logs for a response with this HTTP status, for a
+ * test that makes a request fail on purpose. Uncaught exceptions stay, whatever they say.
+ */
+export function dropFailedResponseLogs(pageErrors: string[], status: number) {
+  const expected = `console: Failed to load resource: the server responded with a status of ${status}`;
+  pageErrors.splice(
+    0,
+    pageErrors.length,
+    ...pageErrors.filter((error) => !error.startsWith(expected)),
+  );
+}
 
 /** Waits for finite animations (dialogs fading or growing in) to end. */
 async function animationsFinished(page: Page) {

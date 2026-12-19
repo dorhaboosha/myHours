@@ -22,7 +22,14 @@ export type CurrentUser = {
  * Wrapped in React's cache(): the layout and the page share one lookup per request.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  // Read only: a Server Component can't write the cookie, so refreshing here would extend
+  // the session in the database while the browser's cookie kept its old expiry, and the
+  // next refresh, finding the session fresh, would never extend the cookie. The session
+  // is refreshed by SessionRefresher instead, through Better Auth's route.
+  const session = await auth.api.getSession({
+    headers: await headers(),
+    query: { disableRefresh: true },
+  });
   if (!session) return null;
 
   const { email, configKey } = session.user;

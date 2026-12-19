@@ -66,6 +66,34 @@ describe("getCurrentUser", () => {
     signIn(await createUser("dor", "dor@example.com"));
     await expect(getCurrentUser()).rejects.toThrow(/db:seed/);
   });
+
+  it("only reads the session: refreshing it is left to Better Auth's route", async () => {
+    // A Server Component can't write the refreshed cookie (spec 3).
+    const getSession = vi.spyOn(auth.api, "getSession");
+    await getCurrentUser();
+    expect(getSession).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { disableRefresh: true } }),
+    );
+  });
+
+  it("does not extend a session that is due for a refresh", async () => {
+    const user = await createUser("dor", "dor@example.com");
+    const expiresAt = new Date(Date.now() + 60 * 60_000);
+    await prisma.session.create({
+      data: { id: crypto.randomUUID(), token: "due-token", userId: user.id, expiresAt },
+    });
+    const { createHmac } = await import("node:crypto");
+    const signature = createHmac("sha256", process.env.BETTER_AUTH_SECRET!)
+      .update("due-token")
+      .digest("base64");
+    const cookie = `better-auth.session_token=${encodeURIComponent(`due-token.${signature}`)}`;
+    const headers = await import("next/headers");
+    vi.spyOn(headers, "headers").mockResolvedValue(new Headers({ cookie }) as never);
+
+    expect(await getCurrentUser()).toEqual({ key: "dor" });
+    const session = await prisma.session.findUniqueOrThrow({ where: { token: "due-token" } });
+    expect(session.expiresAt).toEqual(expiresAt);
+  });
 });
 
 describe("requireUser", () => {

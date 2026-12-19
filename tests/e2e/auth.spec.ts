@@ -1,5 +1,5 @@
 import { E2E_BASE_URL } from "../../playwright.config";
-import { db, expect, test } from "./fixtures";
+import { db, dropFailedResponseLogs, expect, test } from "./fixtures";
 
 const SIGNED_IN_TEXT = "האפליקציה בבנייה";
 
@@ -111,11 +111,7 @@ test.describe("signed out", () => {
     await expect(button).toBeEnabled();
     await expect(page).toHaveURL(/\/login$/);
     // The browser logs the simulated 500; that error is the point of this test.
-    pageErrors.splice(
-      0,
-      pageErrors.length,
-      ...pageErrors.filter((error) => !error.includes("500")),
-    );
+    dropFailedResponseLogs(pageErrors, 500);
   });
 });
 
@@ -140,6 +136,34 @@ test.describe("signed in", () => {
     await db.query(`UPDATE "user" SET email = 'old-address@e2e.test' WHERE "configKey" = 'dor'`);
     await page.goto("/");
     await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("the app extends the session and its cookie to 30 days from now (spec 3)", async ({
+    page,
+    signIn,
+  }) => {
+    // The fixture's session expires in an hour, and its cookie has no expiry: due for
+    // a refresh.
+    const { id: userId } = await signIn();
+    const refreshed = page.waitForResponse(
+      (response) => response.url().includes("/api/auth/get-session") && response.ok(),
+    );
+    await page.goto("/");
+    await refreshed;
+
+    const inThirtyDays = Date.now() / 1000 + 30 * 86_400;
+    const cookie = (await page.context().cookies()).find(
+      (c) => c.name === "better-auth.session_token",
+    );
+    expect(cookie?.expires).toBeGreaterThan(inThirtyDays - 3600);
+    expect(cookie?.expires).toBeLessThan(inThirtyDays + 3600);
+
+    const { rows } = await db.query<{ expiresAt: Date }>(
+      `SELECT "expiresAt" FROM session WHERE "userId" = $1`,
+      [userId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].expiresAt.getTime() / 1000).toBeGreaterThan(inThirtyDays - 3600);
   });
 
   test("sign out ends the session", async ({ page, browser, signIn }) => {
@@ -202,10 +226,6 @@ test.describe("signed in", () => {
     await expect(page).toHaveURL(/\/login$/);
 
     // The browser logs the simulated 500; that error is the point of this test.
-    pageErrors.splice(
-      0,
-      pageErrors.length,
-      ...pageErrors.filter((error) => !error.includes("500")),
-    );
+    dropFailedResponseLogs(pageErrors, 500);
   });
 });
