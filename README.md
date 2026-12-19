@@ -6,8 +6,8 @@ vacation and sick-day balances, and weekly and monthly summaries against the req
 hours. It replaces [Work Hours Bot](https://github.com/dorhaboosha/Work-Hours-Bot), a
 Telegram bot, and its first version behaves exactly like it.
 
-> **Status:** Step 1 of 12, the project setup (Next.js, Chakra UI in RTL, Hebrew text,
-> security headers, tests and CI), with a placeholder home page. See
+> **Status:** Step 2 of 12: the project setup and the database (PostgreSQL with Prisma,
+> the tables, their constraints and the seed), with a placeholder home page. See
 > [`myHoursSpec.md`](myHoursSpec.md) for the full spec and the decision log, and
 > [`docs/discovery.md`](docs/discovery.md) for the plan (both in Hebrew).
 
@@ -17,17 +17,25 @@ Telegram bot, and its first version behaves exactly like it.
 | ------ | --------------------------------------------------------------------------------------------------------------------- |
 | App    | [Next.js 16](https://nextjs.org) (App Router, Cache Components), React 19, TypeScript (strict)                        |
 | UI     | [Chakra UI 3](https://chakra-ui.com), Hebrew text via [next-intl](https://next-intl.dev)                              |
+| Data   | PostgreSQL 16 with [Prisma 7](https://www.prisma.io) (pg driver adapter)                                              |
 | Tests  | [Vitest](https://vitest.dev), [Playwright](https://playwright.dev), [axe-core](https://github.com/dequelabs/axe-core) |
-| Coming | PostgreSQL 16 with Prisma 7, Better Auth with Google, Temporal, Vercel + Neon (Frankfurt)                             |
+| Coming | Better Auth with Google, Temporal, Vercel + Neon (Frankfurt)                                                          |
 
 ## Running locally
 
-**Requirements:** Node.js 24, npm, and Google Chrome (for the end-to-end tests).
+**Requirements:** Node.js 24, npm, Docker, and Google Chrome (for the end-to-end tests).
 
 ```bash
-npm install
+cp .env.example .env       # local values; nothing secret is needed yet
+npm install                # also generates the Prisma client
+npm run db:up              # Postgres 16 in Docker on port 5439 (myhours and myhours_test)
+npm run db:migrate         # applies the migrations to myhours
+npm run db:seed            # creates the member; safe to rerun
 npm run dev                # http://localhost:3000
 ```
+
+`npm run db:studio` opens Prisma Studio; `npm run db:down` stops the database (its data
+stays in a Docker volume).
 
 ## Checks
 
@@ -37,7 +45,8 @@ The same ones CI runs on every push and Pull Request:
 npm run format:check       # Prettier (npm run format to fix)
 npm run lint               # ESLint
 npm run typecheck          # TypeScript
-npm test                   # unit tests (Vitest)
+npm test                   # unit and integration tests (Vitest); the integration tests
+                           # migrate and use myhours_test, so run npm run db:up first
 npm run test:e2e           # builds the app and runs the browser tests on port 3400,
                            # desktop and phone-sized, in the installed Chrome
 ```
@@ -49,7 +58,10 @@ messages/he.json           all UI text
 src/app/                   routes
 src/components/            UI components
 src/config/app.config.ts   non-secret settings: locale, colors, the user, setup defaults, limits
-src/modules/               business logic by area (from step 2)
+src/lib/prisma.ts          the database client
+src/modules/               business logic by area
+prisma/                    schema, migrations (with the CHECK constraints) and seed
+tests/integration/         tests against the myhours_test database
 tests/e2e/                 Playwright tests
 ```
 

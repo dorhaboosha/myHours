@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Business data only (spec 14): the same tables and fields as Work Hours Bot, with
+// memberKey in place of telegramId. Better Auth's tables come with sign-in, in step 3,
+// and nothing here points at them: every business table points at member.key.
+// Rules Prisma can't express (CHECK constraints, the partial unique index, the no-delete
+// trigger) are in the migration SQL; see the comments there.
+
+/// What a day is: worked, or one of the absence types (spec 8.2).
+enum DailyRecordType {
+  WORK
+  SICK
+  VACATION
+  HOLIDAY
+  HOLIDAY_EVE
+  UNPAID_ABSENCE
+  ELECTION
+}
+
+/// How much of the day an absence covers. HALF leaves the other half open for work hours
+/// (for HOLIDAY_EVE: HALF = the non-company half was worked, FULL = it was taken as
+/// vacation). Null on a WORK day.
+enum AbsencePortion {
+  FULL
+  HALF
+}
+
+/// The leave balance an absence debited. The bot stored "vacationBalance" / "sickBalance".
+enum LeaveBalanceField {
+  VACATION
+  SICK
+}
+
+/// The user from app.config.ts (spec 3): created by the seed, never deleted.
+model Member {
+  /// The user's key from app.config.ts ("dor").
+  key          String        @id
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  settings     WorkSettings?
+  dailyRecords DailyRecord[]
+
+  @@map("member")
+}
+
+/// The member's work settings (spec 5), one row, created by the first-time setup or the
+/// import from the bot.
+model WorkSettings {
+  memberKey                 String    @id
+  member                    Member    @relation(fields: [memberKey], references: [key], onDelete: Restrict, onUpdate: Restrict)
+  dailyRequiredMinutes      Int
+  /// Required minutes on Chol HaMoed (Sukkot and Pesach). Null: same as dailyRequiredMinutes.
+  cholHamoedRequiredMinutes Int?
+  /// IANA time zone: "today" and every local date and time come from it.
+  timeZone                  String
+  /// 0 = Sunday … 6 = Saturday.
+  workdays                  Int[]
+  /// Days accrued per calendar month. double precision, as in the bot (spec 14).
+  vacationAccrualRate       Float
+  sickAccrualRate           Float
+  /// May be negative.
+  vacationBalance           Float     @default(0)
+  sickBalance               Float     @default(0)
+  /// Bookkeeping for the lazy monthly accrual (spec 9). Both null until the first catch-up.
+  accrualAnchorAt           DateTime? @db.Timestamptz(3)
+  accrualAppliedThrough     DateTime? @db.Timestamptz(3)
+  /// When the settings were first set up (copied from the bot on import): the accrual
+  /// starts from it while accrualAnchorAt is still null.
+  createdAt                 DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@map("work_settings")
+}
+
+/// One date of the member's: worked, or an absence (spec 4). At most one per date.
+model DailyRecord {
+  id                String             @id @default(uuid())
+  memberKey         String
+  member            Member             @relation(fields: [memberKey], references: [key], onDelete: Restrict, onUpdate: Restrict)
+  /// The local date, in the time zone of the settings.
+  workDate          DateTime           @db.Date
+  recordType        DailyRecordType
+  absencePortion    AbsencePortion?
+  /// The day's first start, last end and worked total mirror its work periods (spec 14):
+  /// endTime is null while a period is open. All three are updated with the periods,
+  /// in the same transaction.
+  startTime         DateTime?          @db.Timestamptz(3)
+  expectedEndTime   DateTime?          @db.Timestamptz(3)
+  endTime           DateTime?          @db.Timestamptz(3)
+  /// Minutes worked: the total of the closed periods.
+  workedMinutes     Int?
+  /// Minutes an absence credits, saved when it is marked (spec 8.2). 0 on a WORK day.
+  creditedMinutes   Int                @default(0)
+  /// What this day debited from a leave balance, so a later change refunds exactly that.
+  debitedLeaveField LeaveBalanceField?
+  debitedLeaveDays  Float?
+  workPeriods       WorkPeriod[]
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@unique([memberKey, workDate])
+  // Finding the open day: memberKey with endTime null.
+  @@index([memberKey, endTime])
+  @@map("daily_record")
+}
+
+/// One start/end period on a day (spec 4): up to 4 a day, not overlapping, at most one
+/// open (endTime null). Deleted with its day.
+model WorkPeriod {
+  id            String      @id @default(uuid())
+  dailyRecordId String
+  dailyRecord   DailyRecord @relation(fields: [dailyRecordId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  startTime     DateTime    @db.Timestamptz(3)
+  endTime       DateTime?   @db.Timestamptz(3)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @db.Timestamptz(3)
+
+  // A day's periods are always read in start order.
+  @@index([dailyRecordId, startTime])
+  @@map("work_period")
+}
