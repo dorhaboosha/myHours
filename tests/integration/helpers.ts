@@ -10,13 +10,33 @@ export async function resetDatabase() {
   const [{ db }] = await prisma.$queryRaw<{ db: string }[]>`select current_database() as db`;
   assertTestDatabase(db);
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "work_period", "daily_record", "work_settings", "member" CASCADE`,
+    `TRUNCATE "work_period", "daily_record", "work_settings", "member",
+      "rate_limit", "verification", "account", "session", "user" CASCADE`,
   );
 }
 
 /** The member, as the seed creates it. */
 export function createMember() {
   return prisma.member.create({ data: { key: "dor" } });
+}
+
+/** Creates a user row as Better Auth would after a sign-in. */
+export function createUser(configKey: string, email = `${configKey}@example.com`) {
+  return prisma.user.create({
+    data: { id: crypto.randomUUID(), name: "Google name", email, emailVerified: true, configKey },
+  });
+}
+
+/** A live session for a user, as an earlier sign-in left it. */
+export function createSession(userId: string) {
+  return prisma.session.create({
+    data: {
+      id: crypto.randomUUID(),
+      token: crypto.randomUUID(),
+      userId,
+      expiresAt: new Date(Date.now() + 60_000),
+    },
+  });
 }
 
 /**

@@ -1,16 +1,98 @@
+import { createHmac, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
+import pg from "pg";
+import { E2E_BASE_URL, E2E_ENV } from "../../playwright.config";
+import { assertTestDatabase } from "../integration/test-database";
 
 export { expect };
 
+// Plain SQL rather than the app's Prisma client: the generated client is an ES module,
+// which Playwright's CommonJS test loader cannot import. One pool per worker process;
+// allowExitOnIdle lets the worker exit without an explicit end().
+export const db = new pg.Pool({
+  connectionString: E2E_ENV.DATABASE_URL,
+  max: 2,
+  allowExitOnIdle: true,
+});
+
+/**
+ * Empties every table and adds what the seed creates for sign-in to work: the member.
+ * Checks first that this is the test database. TRUNCATE skips the no-delete trigger; a
+ * deadlock with a request the last test left running is retried.
+ */
+export async function resetDatabase() {
+  const { rows } = await db.query<{ db: string }>("select current_database() as db");
+  assertTestDatabase(rows[0].db);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await db.query(
+        `TRUNCATE "work_period", "daily_record", "work_settings", "member",
+          "rate_limit", "verification", "account", "session", "user" CASCADE`,
+      );
+      break;
+    } catch (error) {
+      const deadlock = (error as { code?: string }).code === "40P01";
+      if (!deadlock || attempt === 3) throw error;
+    }
+  }
+  await db.query(`INSERT INTO member (key) VALUES ('dor')`);
+}
+
+/** The value of a Better Auth session cookie: the token, signed with the app secret. */
+function signedCookieValue(token: string) {
+  const signature = createHmac("sha256", E2E_ENV.BETTER_AUTH_SECRET).update(token).digest("base64");
+  return encodeURIComponent(`${token}.${signature}`);
+}
+
+/**
+ * Signs the page in as Dor without going through Google: creates the user and a
+ * session in the test database, and sets the session cookie in the browser.
+ */
+async function signIn(page: Page) {
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO "user" (id, name, email, "emailVerified", "configKey", "updatedAt")
+     VALUES ($1, 'Dor', $2, true, 'dor', now())
+     ON CONFLICT ("configKey") DO UPDATE SET email = EXCLUDED.email
+     RETURNING id`,
+    [randomUUID(), E2E_ENV.USER_EMAIL_DOR],
+  );
+  const userId = rows[0].id;
+  const token = randomUUID().replaceAll("-", "");
+  await db.query(
+    `INSERT INTO session (id, token, "userId", "expiresAt", "updatedAt")
+     VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
+    [randomUUID(), token, userId],
+  );
+  await page
+    .context()
+    .addCookies([
+      { name: "better-auth.session_token", value: signedCookieValue(token), url: E2E_BASE_URL },
+    ]);
+  return { id: userId };
+}
+
 type Fixtures = {
+  /** Every test starts with a clean database: the member only. */
+  cleanDatabase: void;
   /** Browser errors collected during the test; the test fails if any remain. */
   pageErrors: string[];
+  signIn: () => ReturnType<typeof signIn>;
 };
 
 // Fixtures rather than beforeEach/afterAll hooks here: hooks declared in a shared
 // module only attach to the first test file that imports it.
 export const test = base.extend<Fixtures>({
+  cleanDatabase: [
+    async ({}, use) => {
+      await resetDatabase();
+      await use();
+    },
+    { auto: true },
+  ],
+  signIn: async ({ page }, use) => {
+    await use(() => signIn(page));
+  },
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
