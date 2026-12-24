@@ -6,9 +6,10 @@ vacation and sick-day balances, and weekly and monthly summaries against the req
 hours. It replaces [Work Hours Bot](https://github.com/dorhaboosha/Work-Hours-Bot), a
 Telegram bot, and its first version behaves exactly like it.
 
-> **Status:** Step 3 of 12: the project setup, the database (PostgreSQL with Prisma, the
-> tables, their constraints and the seed), and sign-in with Google (one allowed account),
-> with a placeholder home page. See
+> **Status:** Step 4 of 12: the project setup, the database (PostgreSQL with Prisma, the
+> tables, their constraints and the seed), sign-in with Google (one allowed account), and
+> the bot's business rules (absences, required hours, Chol HaMoed, leave accrual, week and
+> month summaries) with their tests, with a placeholder home page. See
 > [`myHoursSpec.md`](myHoursSpec.md) for the full spec and the decision log, and
 > [`docs/discovery.md`](docs/discovery.md) for the plan (both in Hebrew).
 
@@ -20,8 +21,9 @@ Telegram bot, and its first version behaves exactly like it.
 | UI     | [Chakra UI 3](https://chakra-ui.com), Hebrew text via [next-intl](https://next-intl.dev)                              |
 | Data   | PostgreSQL 16 with [Prisma 7](https://www.prisma.io) (pg driver adapter)                                              |
 | Auth   | [Better Auth](https://www.better-auth.com) with Google, one allowed email, rate limits counted in the database        |
+| Dates  | [Temporal](https://tc39.es/proposal-temporal/docs/) (temporal-polyfill); the Hebrew calendar through `Intl`           |
 | Tests  | [Vitest](https://vitest.dev), [Playwright](https://playwright.dev), [axe-core](https://github.com/dequelabs/axe-core) |
-| Coming | Temporal, Vercel + Neon (Frankfurt)                                                                                   |
+| Coming | Vercel + Neon (Frankfurt)                                                                                             |
 
 ## Running locally
 
@@ -71,6 +73,11 @@ src/config/app.config.ts   non-secret settings: locale, colors, the user, setup 
 src/lib/prisma.ts          the database client
 src/lib/auth.ts            Better Auth (Google sign-in); src/modules/auth/ holds the checks
 src/proxy.ts               sends signed-out visitors to /login
+src/lib/dates.ts           dates and times with Temporal; src/lib/format.ts shows them
+src/modules/workday/       absences, required hours, Chol HaMoed, time arithmetic
+src/modules/leave/         the monthly leave accrual
+src/modules/summary/       week and month windows and totals
+src/modules/settings/      reading what the user types
 src/modules/               business logic by area
 prisma/                    schema, migrations (with the CHECK constraints) and seed
 tests/integration/         tests against the myhours_test database
