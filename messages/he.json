@@ -44,9 +44,65 @@
     },
     "back": "חזרה לדף הכניסה"
   },
-  "home": {
-    "title": "היום",
-    "comingSoon": "כאן יהיו כפתור ההתחלה והעצירה, השעות של היום וזמן הסיום הצפוי. בשלב הבא."
+  "today": {
+    "headings": {
+      "notStarted": "עוד לא התחלת היום",
+      "working": "באמצע יום עבודה",
+      "finished": "סיימת להיום",
+      "fullDayAbsence": "היום: {type}",
+      "previousDayOpen": "יש יום שעוד פתוח"
+    },
+    "ofRequired": "מתוך {required}",
+    "credit": "עבדת {worked}, ועוד {credited} זיכוי על {type}",
+    "tiles": {
+      "requiredToday": "נדרש היום",
+      "ifStartNow": "אם תתחיל עכשיו, סיום ב-",
+      "remaining": "נשאר",
+      "expectedEnd": "סיום צפוי",
+      "balance": "יתרה",
+      "worked": "עבדת",
+      "required": "נדרש"
+    },
+    "goalReached": "השלמת את היעד היומי.",
+    "periods": {
+      "label": "קטעים היום",
+      "period": "קטע {number}",
+      "now": "עכשיו",
+      "open": "פתוח"
+    },
+    "start": "התחל",
+    "stop": "עצור",
+    "startAnother": "התחל קטע נוסף",
+    "periodsLeft": "אפשר עד {max} קטעים ביום. {left, plural, one {נשאר קטע אחד} other {נשארו #}}.",
+    "periodLimit": "היום כבר יש {max} קטעים, המקסימום ליום. כדי לשנות את השעות של היום, ערכו אותו בטאב ימים.",
+    "fullDayAbsence": "ביום של היעדרות מלאה אין שעות לרשום. כדי לשנות את היום, ערכו אותו בטאב ימים.",
+    "previousDayOpen": "הקטע של {date} עדיין פתוח. כדי להתחיל יום חדש, קודם סגרו אותו.",
+    "closeOpenDay": "לסגירת היום הפתוח",
+    "errors": {
+      "previousDayOpen": "הקטע של {date} עדיין פתוח. קודם סגרו אותו בטאב ימים.",
+      "fullDayAbsence": "היום מסומן כ{type}, ואין בו שעות לרשום.",
+      "periodLimit": "היום כבר יש {max} קטעים, המקסימום ליום.",
+      "alreadyStarted": "כבר התחלת: יש קטע פתוח.",
+      "alreadyStopped": "כבר עצרת. אפשר להתחיל קטע נוסף.",
+      "alreadyStoppedNoMorePeriods": "כבר עצרת, ואין מקום לקטע נוסף היום.",
+      "nothingOpen": "אין קטע פתוח לעצור.",
+      "noSettings": "עוד אין הגדרות. השלימו קודם את ההגדרה הראשונית.",
+      "generic": "השמירה נכשלה. נסו שוב."
+    }
+  },
+  "recordTypes": {
+    "WORK": "יום עבודה",
+    "SICK": "יום מחלה",
+    "VACATION": "יום חופש",
+    "HOLIDAY": "חג",
+    "HOLIDAY_EVE": "ערב חג",
+    "UNPAID_ABSENCE": "היעדרות ללא תשלום",
+    "ELECTION": "יום בחירות"
+  },
+  "halfDayTypes": {
+    "SICK": "חצי יום מחלה",
+    "VACATION": "חצי יום חופש",
+    "HOLIDAY_EVE": "ערב חג"
   },
   "common": {
     "close": "סגירה",

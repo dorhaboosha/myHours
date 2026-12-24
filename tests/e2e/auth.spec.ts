@@ -1,7 +1,7 @@
 import { E2E_BASE_URL } from "../../playwright.config";
 import { db, dropFailedResponseLogs, expect, test } from "./fixtures";
 
-const SIGNED_IN_TEXT = "כאן יהיו כפתור ההתחלה והעצירה";
+const SIGNED_IN_TEXT = "עוד לא התחלת היום";
 
 test.describe("signed out", () => {
   test("app pages redirect to the Hebrew, right-to-left login page @mobile", async ({ page }) => {

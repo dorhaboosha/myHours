@@ -1,10 +1,12 @@
 import { Container, Heading, Skeleton, Stack } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import type { Weekday } from "@/config/app.config";
 import { formatDecimalDays, formatMinutesAsDuration } from "@/lib/format";
 import { requireUser } from "@/modules/auth/current-user";
+import { isAppError } from "@/modules/errors";
 import { applyPendingLeaveAccrual } from "@/modules/leave/balance";
 import { SettingsList, type SettingRow } from "./settings-list";
 import { SignOutButton } from "./sign-out-button";
@@ -37,7 +39,12 @@ async function SettingsContent() {
   const user = await requireUser();
   // The balances shown are today's: the monthly accrual is caught up first, as the
   // bot's /balance does (spec 9). A balance typed here then replaces today's value.
-  const settings = await applyPendingLeaveAccrual(user.key);
+  const settings = await applyPendingLeaveAccrual(user.key).catch((error: unknown) => {
+    // The layout sends a member without settings to the first-time setup, but it renders
+    // at the same time as this page, which can get here first.
+    if (isAppError(error, "USER_SETTINGS_NOT_FOUND")) redirect("/setup");
+    throw error;
+  });
   const t = await getTranslations();
 
   const workdays = [...(settings.workdays as Weekday[])].sort((a, b) => a - b);

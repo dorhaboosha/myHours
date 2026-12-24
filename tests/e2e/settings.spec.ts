@@ -52,7 +52,7 @@ test.describe("first-time setup (spec 5.2)", () => {
     await page.getByRole("button", { name: "שמירה והמשך" }).click();
 
     await expect(page).toHaveURL((url) => url.pathname === "/");
-    await expect(page.getByRole("heading", { level: 1, name: "היום" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "עוד לא התחלת היום" })).toBeVisible();
     // Saving went through: no "can't reach the server" notice, not even for a moment.
     expect(await page.getByTestId("connection-notice").count()).toBe(0);
     expect(await savedSettings()).toEqual({
@@ -69,6 +69,14 @@ test.describe("first-time setup (spec 5.2)", () => {
     // Not shown again.
     await page.goto("/setup");
     await expect(page).toHaveURL((url) => url.pathname === "/");
+  });
+
+  test("comes first wherever the app is opened", async ({ page, signIn }) => {
+    await signIn({ settings: false });
+    for (const path of ["/", "/days", "/summary", "/settings"]) {
+      await page.goto(path);
+      await expect(page, path).toHaveURL(/\/setup$/);
+    }
   });
 
   test("says what is wrong with each field, and saves nothing", async ({ page, signIn }) => {
@@ -130,7 +138,7 @@ test.describe("the frame (spec 12)", () => {
     for (const [tab, heading, path] of [
       ["ימים", "ימים", "/days"],
       ["סיכומים", "סיכומים", "/summary"],
-      ["היום", "היום", "/"],
+      ["היום", "עוד לא התחלת היום", "/"],
     ] as const) {
       await nav.getByRole("link", { name: tab }).click();
       await expect(page).toHaveURL((url) => url.pathname === path);
