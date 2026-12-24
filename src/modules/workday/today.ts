@@ -36,7 +36,8 @@ export type TodayDay = {
  * earlier date (spec 4), which has to be closed first.
  */
 export type TodayView =
-  { kind: "previousDayOpen"; date: string; openDate: string } | ({ kind: "day" } & TodayDay);
+  | { kind: "previousDayOpen"; date: string; timeZone: string; openDate: string }
+  | ({ kind: "day" } & TodayDay);
 
 /**
  * - notStarted: nothing logged today yet (maybe a half-day absence): "start".

@@ -136,6 +136,21 @@ describe("startWorkday: the day's first period", () => {
   });
 });
 
+describe("startWorkday: two starts just around midnight", () => {
+  it("opens one day only, and refuses the other start", async () => {
+    // 23:59:50 on the 24th and 00:00:10 on the 25th in Israel, from two devices.
+    const results = await Promise.allSettled([
+      startWorkday("dor", new Date("2026-12-24T21:59:50Z")),
+      startWorkday("dor", new Date("2026-12-24T22:00:10Z")),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(isAppError(rejected.reason, "PREVIOUS_RECORD_STILL_OPEN")).toBe(true);
+    expect(await prisma.dailyRecord.count()).toBe(1);
+    expect(await prisma.workPeriod.count({ where: { endTime: null } })).toBe(1);
+  });
+});
+
 describe("startWorkday: another period", () => {
   it("opens period 2 on the same day; the expected end covers only what is missing", async () => {
     // Period 1: 300 minutes.
@@ -431,6 +446,7 @@ describe("getTodayView", () => {
     expect(await getTodayView("dor", at("06:00"))).toEqual({
       kind: "previousDayOpen",
       date: "2026-12-24",
+      timeZone: "Asia/Jerusalem",
       openDate: "2026-12-23",
     });
   });

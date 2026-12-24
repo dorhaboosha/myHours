@@ -15,19 +15,36 @@ import type { TodayView } from "./today";
 
 const MAX_PERIODS = appConfig.limits.maxWorkPeriodsPerDay;
 
+/** The client, or a transaction's. */
+type Db = Prisma.TransactionClient;
+
+/**
+ * Runs a start or a stop in a transaction that holds the member's workday lock, and reads
+ * the days only after taking it. Starts and stops of one member then run one after the
+ * other: a double tap, a second device or a start just around midnight always sees what
+ * the one before it wrote (the count of periods, the worked total, the open day). The
+ * lock is released when the transaction ends.
+ */
+function withWorkdayLock<T>(memberKey: string, work: (tx: Db) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workday:${memberKey}`}))`;
+    return work(tx);
+  });
+}
+
 /**
  * The open day: one with a start and no end. Usually a WORK day, but a half-day absence
  * can hold one too; a full-day absence has no start, so it never counts.
  */
-function findOpenRecord(memberKey: string) {
-  return prisma.dailyRecord.findFirst({
+function findOpenRecord(memberKey: string, db: Db = prisma) {
+  return db.dailyRecord.findFirst({
     where: { memberKey, startTime: { not: null }, endTime: null },
     orderBy: { workDate: "desc" },
   });
 }
 
-function findRecordOn(memberKey: string, workDate: Date) {
-  return prisma.dailyRecord.findUnique({
+function findRecordOn(memberKey: string, workDate: Date, db: Db = prisma) {
+  return db.dailyRecord.findUnique({
     where: { memberKey_workDate: { memberKey, workDate } },
     include: { workPeriods: { orderBy: { startTime: "asc" } } },
   });
@@ -60,7 +77,9 @@ export async function getTodayView(memberKey: string, now: Date = new Date()): P
 
   if (open) {
     const openDate = workDateToLocalDate(open.workDate);
-    if (openDate !== date) return { kind: "previousDayOpen", date, openDate };
+    if (openDate !== date) {
+      return { kind: "previousDayOpen", date, timeZone: settings.timeZone, openDate };
+    }
   }
 
   return {
@@ -101,69 +120,62 @@ export async function startWorkday(memberKey: string, now: Date = new Date()): P
   const workDate = localDateToUtcMidnight(today);
   const requiredMinutes = requiredMinutesFor(settings, today);
 
-  const [open, existing] = await Promise.all([
-    findOpenRecord(memberKey),
-    findRecordOn(memberKey, workDate),
-  ]);
-  assertNotEarlierDay(open, today);
-  if (open) {
-    throw new AppError("DAILY_RECORD_ALREADY_EXISTS", "A work period is already open today.");
-  }
+  await withWorkdayLock(memberKey, async (tx) => {
+    const [open, existing] = await Promise.all([
+      findOpenRecord(memberKey, tx),
+      findRecordOn(memberKey, workDate, tx),
+    ]);
+    assertNotEarlierDay(open, today);
+    if (open) {
+      throw new AppError("DAILY_RECORD_ALREADY_EXISTS", "A work period is already open today.");
+    }
 
-  if (!existing) {
-    await prisma
-      .$transaction(async (tx) => {
-        const record = await tx.dailyRecord.create({
-          data: {
-            memberKey,
-            workDate,
-            recordType: "WORK",
-            startTime: now,
-            expectedEndTime: calcExpectedEndTime(now, requiredMinutes),
-          },
-        });
-        await tx.workPeriod.create({ data: { dailyRecordId: record.id, startTime: now } });
-      })
-      .catch(rethrowConcurrentStart);
-    return;
-  }
-
-  if (!canLogHours(existing)) {
-    throw new AppError("DAY_MARKED_AS_ABSENCE", "Today is marked as a full-day absence.", {
-      recordType: existing.recordType,
-    });
-  }
-  if (existing.workPeriods.length >= MAX_PERIODS) {
-    throw new AppError("WORK_PERIOD_LIMIT_REACHED", `Today already has ${MAX_PERIODS} periods.`, {
-      max: MAX_PERIODS,
-    });
-  }
-
-  // Every earlier period is closed (an open one was refused above), so the day's worked
-  // minutes are their total.
-  const workedSoFar = existing.workedMinutes ?? 0;
-  const stillMissing = Math.max(0, requiredMinutes - existing.creditedMinutes - workedSoFar);
-
-  await prisma
-    .$transaction(async (tx) => {
-      await tx.dailyRecord.update({
-        where: { id: existing.id },
+    if (!existing) {
+      const record = await tx.dailyRecord.create({
         data: {
-          // The day keeps its first start; its end is cleared while the new period is open.
-          startTime: existing.startTime ?? now,
-          endTime: null,
-          expectedEndTime: calcExpectedEndTime(now, stillMissing),
+          memberKey,
+          workDate,
+          recordType: "WORK",
+          startTime: now,
+          expectedEndTime: calcExpectedEndTime(now, requiredMinutes),
         },
       });
-      await tx.workPeriod.create({ data: { dailyRecordId: existing.id, startTime: now } });
-    })
-    .catch(rethrowConcurrentStart);
+      await tx.workPeriod.create({ data: { dailyRecordId: record.id, startTime: now } });
+      return;
+    }
+
+    if (!canLogHours(existing)) {
+      throw new AppError("DAY_MARKED_AS_ABSENCE", "Today is marked as a full-day absence.", {
+        recordType: existing.recordType,
+      });
+    }
+    if (existing.workPeriods.length >= MAX_PERIODS) {
+      throw new AppError("WORK_PERIOD_LIMIT_REACHED", `Today already has ${MAX_PERIODS} periods.`, {
+        max: MAX_PERIODS,
+      });
+    }
+
+    // Every earlier period is closed (an open one was refused above), so the day's worked
+    // minutes are their total.
+    const workedSoFar = existing.workedMinutes ?? 0;
+    const stillMissing = Math.max(0, requiredMinutes - existing.creditedMinutes - workedSoFar);
+    await tx.dailyRecord.update({
+      where: { id: existing.id },
+      data: {
+        // The day keeps its first start; its end is cleared while the new period is open.
+        startTime: existing.startTime ?? now,
+        endTime: null,
+        expectedEndTime: calcExpectedEndTime(now, stillMissing),
+      },
+    });
+    await tx.workPeriod.create({ data: { dailyRecordId: existing.id, startTime: now } });
+  }).catch(rethrowConcurrentStart);
 }
 
 /**
- * A unique violation from startWorkday's write means a start at the same moment won: it
- * created today's day first (one day per date) or opened a period first (one open period
- * a day, a partial unique index), and this transaction rolled back.
+ * The lock already keeps two starts apart. Should anything write past it (a script, a
+ * later feature), the unique indexes still refuse a second day for a date or a second
+ * open period, and that refusal reads as "already started".
  */
 function rethrowConcurrentStart(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -188,38 +200,38 @@ export async function endWorkday(memberKey: string, now: Date = new Date()): Pro
   const settings = await getSettingsOrThrow(memberKey);
   const today = todayIn(settings.timeZone, now);
 
-  const [open, todayRecord] = await Promise.all([
-    findOpenRecord(memberKey),
-    findRecordOn(memberKey, localDateToUtcMidnight(today)),
-  ]);
+  await withWorkdayLock(memberKey, async (tx) => {
+    const [open, todayRecord] = await Promise.all([
+      findOpenRecord(memberKey, tx),
+      findRecordOn(memberKey, localDateToUtcMidnight(today), tx),
+    ]);
 
-  if (!open) {
-    if (todayRecord) {
-      throw new AppError("DAILY_RECORD_ALREADY_CLOSED", "Today's work is already stopped.", {
-        canStartAnotherPeriod:
-          canLogHours(todayRecord) && todayRecord.workPeriods.length < MAX_PERIODS,
-      });
+    // A second stop at the same moment (a double tap, a second device) waits for the
+    // first and lands here: refused, instead of moving the end.
+    if (!open) {
+      if (todayRecord) {
+        throw new AppError("DAILY_RECORD_ALREADY_CLOSED", "Today's work is already stopped.", {
+          canStartAnotherPeriod:
+            canLogHours(todayRecord) && todayRecord.workPeriods.length < MAX_PERIODS,
+        });
+      }
+      throw new AppError("ACTIVE_RECORD_NOT_FOUND", "No open work period to stop.");
     }
-    throw new AppError("ACTIVE_RECORD_NOT_FOUND", "No open work period to stop.");
-  }
-  assertNotEarlierDay(open, today);
+    assertNotEarlierDay(open, today);
 
-  await prisma.$transaction(async (tx) => {
-    // Closes only a period that is still open, so a second stop at the same moment (a
-    // double tap, a second device) is refused instead of moving the end.
-    const closed = await tx.workPeriod.updateMany({
-      where: { dailyRecordId: open.id, endTime: null },
-      data: { endTime: now },
-    });
     const periods = await tx.workPeriod.findMany({ where: { dailyRecordId: open.id } });
-    if (closed.count === 0) {
-      throw new AppError("DAILY_RECORD_ALREADY_CLOSED", "Today's work is already stopped.", {
-        canStartAnotherPeriod: canLogHours(open) && periods.length < MAX_PERIODS,
-      });
+    const openPeriod = periods.find((period) => period.endTime === null);
+    // An open day always has an open period (the bot checks it too).
+    if (!openPeriod) {
+      throw new AppError("ACTIVE_RECORD_NOT_FOUND", "The open day has no open period.");
     }
+    const closed = periods.map((period) =>
+      period.id === openPeriod.id ? { ...period, endTime: now } : period,
+    );
+    await tx.workPeriod.update({ where: { id: openPeriod.id }, data: { endTime: now } });
     await tx.dailyRecord.update({
       where: { id: open.id },
-      data: { endTime: now, workedMinutes: calcPeriodsWorkedMinutes(periods, now) },
+      data: { endTime: now, workedMinutes: calcPeriodsWorkedMinutes(closed, now) },
     });
   });
 }

@@ -29,9 +29,8 @@ export function TodayScreen({ view, serverNow }: { view: TodayView; serverNow: D
 
   // Past midnight in the settings' time zone, the screen still shows yesterday: read it
   // again, which also brings up a period left open over midnight (spec 4).
-  const timeZone = view.kind === "day" ? view.timeZone : null;
   const date = view.date;
-  const dateNow = timeZone ? localDateOf(now, timeZone) : date;
+  const dateNow = localDateOf(now, view.timeZone);
   useEffect(() => {
     if (dateNow !== date) router.refresh();
   }, [dateNow, date, router]);
