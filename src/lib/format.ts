@@ -24,3 +24,15 @@ export function formatDecimalDays(value: number): string {
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
+
+const longDate = new Intl.DateTimeFormat("he-IL", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** A local date ("YYYY-MM-DD") in words: "2026-12-24" → "יום חמישי, 24 בדצמבר". */
+export function formatLongDate(date: string): string {
+  return longDate.format(new Date(`${date}T00:00:00Z`));
+}

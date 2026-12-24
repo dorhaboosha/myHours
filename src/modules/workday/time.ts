@@ -1,6 +1,6 @@
 // The time arithmetic of a workday, as in the bot's TimeCalculationService.
 
-import { addMinutes, minutesBetween } from "@/lib/dates";
+import { addMinutes, minutesBetween } from "@/lib/clock";
 
 type Period = { startTime: Date; endTime: Date | null };
 

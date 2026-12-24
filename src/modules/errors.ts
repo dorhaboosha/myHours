@@ -18,11 +18,24 @@ export type ErrorCode =
   | "INVALID_RECORD_TYPE"
   | "VALIDATION_ERROR";
 
+/** What the UI's text for an error needs, as the bot's AppError details. */
+export type ErrorDetails = {
+  /** PREVIOUS_RECORD_STILL_OPEN: the open day, "YYYY-MM-DD". */
+  openDate?: string;
+  /** DAY_MARKED_AS_ABSENCE: the day's type. */
+  recordType?: string;
+  /** WORK_PERIOD_LIMIT_REACHED: the most periods a day can hold. */
+  max?: number;
+  /** DAILY_RECORD_ALREADY_CLOSED: whether "start" could still open another period. */
+  canStartAnotherPeriod?: boolean;
+};
+
 /** A rule refused the action. The message is for logs; the UI shows the code's text. */
 export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    readonly details: ErrorDetails = {},
   ) {
     super(message);
     this.name = "AppError";

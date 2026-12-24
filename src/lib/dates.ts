@@ -7,6 +7,9 @@ import { Temporal } from "temporal-polyfill";
 import { AppError } from "@/modules/errors";
 import type { Weekday } from "@/config/app.config";
 
+// Also here for the server code that reads them with the rest of the date helpers.
+export { addMinutes, minutesBetween } from "./clock";
+
 const LOCAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** True for an IANA time zone name ("Asia/Jerusalem"); false for anything else. */
@@ -91,16 +94,6 @@ export function weekdayOf(date: Temporal.PlainDate | string): Weekday {
 /** The moment a Date names, for Temporal. */
 export function toInstant(moment: Date): Temporal.Instant {
   return Temporal.Instant.fromEpochMilliseconds(moment.getTime());
-}
-
-/** Whole minutes from start to end, never negative. */
-export function minutesBetween(start: Date, end: Date): number {
-  return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 60_000));
-}
-
-/** The moment a number of minutes after another. */
-export function addMinutes(moment: Date, minutes: number): Date {
-  return new Date(moment.getTime() + minutes * 60_000);
 }
 
 function pad(n: number): string {

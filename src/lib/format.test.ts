@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatBalance, formatDecimalDays, formatMinutesAsDuration } from "./format";
+import {
+  formatBalance,
+  formatDecimalDays,
+  formatLongDate,
+  formatMinutesAsDuration,
+} from "./format";
 
 describe("formatMinutesAsDuration", () => {
   it.each([
@@ -38,5 +43,14 @@ describe("formatDecimalDays", () => {
     [0.3 * 3, "0.9"], // not 0.8999999999999999
   ])("%d → %s", (value, expected) => {
     expect(formatDecimalDays(value)).toBe(expected);
+  });
+});
+
+describe("formatLongDate", () => {
+  it.each([
+    ["2026-12-24", "יום חמישי, 24 בדצמבר"],
+    ["2027-01-01", "יום שישי, 1 בינואר"],
+  ])("%s → %s", (date, expected) => {
+    expect(formatLongDate(date)).toBe(expected);
   });
 });
