@@ -46,10 +46,27 @@ function signedCookieValue(token: string) {
 }
 
 /**
- * Signs the page in as Dor without going through Google: creates the user and a
- * session in the test database, and sets the session cookie in the browser.
+ * Settings as the first-time setup saves them with the bot's defaults: 8:48 a day,
+ * Sunday to Thursday, Israel, 1 and 1.5 days a month, the accrual starting this month.
  */
-async function signIn(page: Page) {
+export async function createSettings() {
+  await db.query(
+    `INSERT INTO work_settings ("memberKey", "dailyRequiredMinutes", "timeZone", workdays,
+       "vacationAccrualRate", "sickAccrualRate", "accrualAnchorAt", "accrualAppliedThrough",
+       "updatedAt")
+     VALUES ('dor', 528, 'Asia/Jerusalem', '{0,1,2,3,4}', 1, 1.5, now(),
+       date_trunc('month', now() AT TIME ZONE 'Asia/Jerusalem') AT TIME ZONE 'Asia/Jerusalem',
+       now())`,
+  );
+}
+
+/**
+ * Signs the page in as Dor without going through Google: creates the user and a
+ * session in the test database, and sets the session cookie in the browser. With
+ * `settings` (the default), past the first-time setup too.
+ */
+async function signIn(page: Page, { settings = true }: SignInOptions = {}) {
+  if (settings) await createSettings();
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO "user" (id, name, email, "emailVerified", "configKey", "updatedAt")
      VALUES ($1, 'Dor', $2, true, 'dor', now())
@@ -72,12 +89,14 @@ async function signIn(page: Page) {
   return { id: userId };
 }
 
+type SignInOptions = { settings?: boolean };
+
 type Fixtures = {
   /** Every test starts with a clean database: the member only. */
   cleanDatabase: void;
   /** Browser errors collected during the test; the test fails if any remain. */
   pageErrors: string[];
-  signIn: () => ReturnType<typeof signIn>;
+  signIn: (options?: SignInOptions) => ReturnType<typeof signIn>;
 };
 
 // Fixtures rather than beforeEach/afterAll hooks here: hooks declared in a shared
@@ -91,7 +110,7 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
   signIn: async ({ page }, use) => {
-    await use(() => signIn(page));
+    await use((options) => signIn(page, options));
   },
   pageErrors: [
     async ({ page }, use) => {
