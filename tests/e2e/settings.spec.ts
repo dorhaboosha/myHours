@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { localDateOf } from "../../src/lib/clock";
+import { formatMonthYear } from "../../src/lib/format";
 import { accessibilityViolations, db, expect, smallTouchTargets, test } from "./fixtures";
 
 type SettingsRow = {
@@ -136,7 +138,8 @@ test.describe("the frame (spec 12)", () => {
     await expect(nav.getByRole("link", { name: "היום" })).toHaveAttribute("aria-current", "page");
 
     for (const [tab, heading, path] of [
-      ["ימים", "ימים", "/days"],
+      // The days screen's title is the month it shows, today's.
+      ["ימים", formatMonthYear(localDateOf(new Date(), "Asia/Jerusalem").slice(0, 7)), "/days"],
       ["סיכומים", "סיכומים", "/summary"],
       ["היום", "עוד לא התחלת היום", "/"],
     ] as const) {

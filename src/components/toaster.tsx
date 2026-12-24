@@ -34,7 +34,9 @@ export function Toaster({ closeLabel }: { closeLabel: string }) {
             <Toast.Indicator />
             <Stack gap="1" flex="1" maxWidth="100%">
               {toast.title && <Toast.Title>{toast.title}</Toast.Title>}
-              {toast.description && <Toast.Description>{toast.description}</Toast.Description>}
+              {toast.description && (
+                <Toast.Description whiteSpace="pre-line">{toast.description}</Toast.Description>
+              )}
             </Stack>
             {/* At least 44px high, to tap on a phone (spec 12). */}
             {toast.action && (

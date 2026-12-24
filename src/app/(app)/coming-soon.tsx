@@ -2,7 +2,7 @@ import { Container, Heading, Text } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
 
 /** A tab whose screen comes in a later step: its title and what it will hold. */
-export function ComingSoon({ section }: { section: "days" | "summary" }) {
+export function ComingSoon({ section }: { section: "summary" }) {
   const t = useTranslations(section);
   return (
     <Container as="main" maxW="2xl" py="6">

@@ -16,7 +16,9 @@ export type ErrorCode =
   | "INVALID_TIME_FORMAT"
   | "INVALID_TIME_RANGE"
   | "INVALID_RECORD_TYPE"
-  | "VALIDATION_ERROR";
+  | "VALIDATION_ERROR"
+  /** The change does not fit the day as it is now (the bot's CONFLICT): the screen was out of date. */
+  | "CONFLICT";
 
 /** What the UI's text for an error needs, as the bot's AppError details. */
 export type ErrorDetails = {
@@ -28,6 +30,9 @@ export type ErrorDetails = {
   max?: number;
   /** DAILY_RECORD_ALREADY_CLOSED: whether "start" could still open another period. */
   canStartAnotherPeriod?: boolean;
+  /** INVALID_TIME_RANGE for an overlap: the period it overlaps (1-based) and its times. */
+  overlapsPeriod?: number;
+  overlapsRange?: string;
 };
 
 /** A rule refused the action. The message is for logs; the UI shows the code's text. */

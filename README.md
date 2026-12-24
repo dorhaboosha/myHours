@@ -6,12 +6,13 @@ vacation and sick-day balances, and weekly and monthly summaries against the req
 hours. It replaces [Work Hours Bot](https://github.com/dorhaboosha/Work-Hours-Bot), a
 Telegram bot, and its first version behaves exactly like it.
 
-> **Status:** Step 6 of 12: the project setup, the database (PostgreSQL with Prisma, the
+> **Status:** Step 7 of 12: the project setup, the database (PostgreSQL with Prisma, the
 > tables, their constraints and the seed), sign-in with Google (one allowed account), the
 > bot's business rules (absences, required hours, Chol HaMoed, leave accrual, week and
 > month summaries) with their tests, the app's frame (the header, three tabs, the
-> first-time setup and the settings), and the "today" screen: start, stop, several
-> periods a day, and the live status. The days and summaries tabs come next. See
+> first-time setup and the settings), the "today" screen (start, stop, several periods a
+> day, and the live status), and the days tab: a month's calendar, each day's card, and
+> every change the bot's `/edit` allows. The summaries tab comes next. See
 > [`myHoursSpec.md`](myHoursSpec.md) for the full spec and the decision log, and
 > [`docs/discovery.md`](docs/discovery.md) for the plan (both in Hebrew).
 
@@ -77,8 +78,8 @@ src/lib/auth.ts            Better Auth (Google sign-in); src/modules/auth/ holds
 src/proxy.ts               sends signed-out visitors to /login
 src/lib/dates.ts           dates and times with Temporal; src/lib/format.ts shows them
 src/lib/clock.ts           times and minutes with Intl, for the live screen in the browser
-src/modules/workday/       start and stop, today's status, absences, required hours,
-                           Chol HaMoed, time arithmetic
+src/modules/workday/       start and stop, today's status, viewing and editing a day,
+                           absences, required hours, Chol HaMoed, time arithmetic
 src/modules/leave/         the monthly leave accrual, and catching the balances up
 src/modules/summary/       week and month windows and totals
 src/modules/settings/      the settings: reading what the user types, checks, saving
