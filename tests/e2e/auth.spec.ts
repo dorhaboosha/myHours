@@ -1,7 +1,7 @@
 import { E2E_BASE_URL } from "../../playwright.config";
 import { db, dropFailedResponseLogs, expect, test } from "./fixtures";
 
-const SIGNED_IN_TEXT = "האפליקציה בבנייה";
+const SIGNED_IN_TEXT = "כאן יהיו כפתור ההתחלה והעצירה";
 
 test.describe("signed out", () => {
   test("app pages redirect to the Hebrew, right-to-left login page @mobile", async ({ page }) => {
@@ -116,10 +116,11 @@ test.describe("signed out", () => {
 });
 
 test.describe("signed in", () => {
-  test("shows the home page @mobile", async ({ page, signIn }) => {
+  test("shows the home page, and sign out in the settings @mobile", async ({ page, signIn }) => {
     await signIn();
     await page.goto("/");
     await expect(page.getByRole("main")).toContainText(SIGNED_IN_TEXT);
+    await page.goto("/settings");
     await expect(page.getByRole("button", { name: "התנתקות" })).toBeVisible();
   });
 
@@ -168,7 +169,7 @@ test.describe("signed in", () => {
 
   test("sign out ends the session", async ({ page, browser, signIn }) => {
     await signIn();
-    await page.goto("/");
+    await page.goto("/settings");
     const cookiesBefore = await page.context().cookies();
     // Retried: a click before React has hydrated the button does nothing. Never clicks
     // again once on the way to /login (on a slow machine that can take a while).
@@ -201,7 +202,7 @@ test.describe("signed in", () => {
   }) => {
     await signIn();
     await page.route("**/api/auth/sign-out", (route) => route.fulfill({ status: 500 }));
-    await page.goto("/");
+    await page.goto("/settings");
     let leftForLogin = false;
     page.on("request", (request) => {
       if (request.isNavigationRequest() && request.url().includes("/login")) leftForLogin = true;
@@ -216,7 +217,7 @@ test.describe("signed in", () => {
 
     await expect(signOut).toBeEnabled();
     expect(leftForLogin).toBe(false);
-    await expect(page.getByRole("main")).toContainText(SIGNED_IN_TEXT);
+    await expect(page.getByRole("heading", { level: 1, name: "הגדרות" })).toBeVisible();
 
     // Once the server answers again, trying again signs out.
     await page.unroute("**/api/auth/sign-out");

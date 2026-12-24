@@ -10,14 +10,15 @@ test("the home page is in Hebrew, right to left, with the app's name @mobile", a
   await expect(page).toHaveTitle("myHours");
   await expect(page.locator("html")).toHaveAttribute("lang", "he");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { level: 1, name: "myHours" })).toBeVisible();
-  await expect(page.getByText("האפליקציה בבנייה")).toBeVisible();
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#475569");
+  await expect(page.getByRole("link", { name: /myHours/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "היום" })).toBeVisible();
+  await expect(page.getByText("כאן יהיו כפתור ההתחלה והעצירה")).toBeVisible();
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#334155");
 });
 
-for (const path of ["/", "/login", "/privacy"]) {
+for (const path of ["/", "/days", "/summary", "/settings", "/setup", "/login", "/privacy"]) {
   test(`${path} has no accessibility violations @mobile`, async ({ page, signIn }) => {
-    if (path === "/") await signIn();
+    if (!["/login", "/privacy"].includes(path)) await signIn({ settings: path !== "/setup" });
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
@@ -28,7 +29,7 @@ for (const path of ["/", "/login", "/privacy"]) {
     signIn,
   }) => {
     test.skip(test.info().project.name !== "mobile", "phone only");
-    if (path === "/") await signIn();
+    if (!["/login", "/privacy"].includes(path)) await signIn({ settings: path !== "/setup" });
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await smallTouchTargets(page)).toEqual([]);

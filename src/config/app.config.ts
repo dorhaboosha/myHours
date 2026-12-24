@@ -23,6 +23,8 @@ export type AppConfig = {
   themeColor: string;
   /** themeColor, darker: hovered buttons. Also 4.5:1 with white text. */
   themeHoverColor: string;
+  /** A light tint of themeColor: behind the current tab's icon. themeColor on it is 4.5:1. */
+  themeTintColor: string;
   users: readonly UserConfig[];
   /** The first-time setup's defaults and choices, as in the bot (spec 5.1). */
   settings: {
@@ -44,9 +46,10 @@ export const appConfig = {
   intlLocale: "he-IL",
   direction: "rtl",
   timeZone: "Asia/Jerusalem",
-  // Temporary slate until the design conversation before step 5 picks the color (spec 12).
-  themeColor: "#475569",
-  themeHoverColor: "#334155",
+  // Dark slate, picked in the design conversation (spec 12).
+  themeColor: "#334155",
+  themeHoverColor: "#1e293b",
+  themeTintColor: "#e2e8f0",
   users: [{ key: "dor" }],
   settings: {
     workdayPresets: {

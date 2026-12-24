@@ -26,6 +26,12 @@ describe("theme color", () => {
     expect(contrastRatio(appConfig.themeColor, WHITE)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(appConfig.themeHoverColor, WHITE)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it("is readable on its tint, behind the current tab (4.5:1)", () => {
+    expect(contrastRatio(appConfig.themeColor, appConfig.themeTintColor)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
 });
 
 describe("settings defaults", () => {
