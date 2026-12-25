@@ -5,6 +5,7 @@ import { localDateToUtcMidnight, todayIn, workDateToLocalDate } from "@/lib/date
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/modules/errors";
 import { getSettingsOrThrow } from "@/modules/settings/settings";
+import { withWorkdayLock, type Db } from "./lock";
 import { canLogHours } from "./record-type";
 import { requiredMinutesFor } from "./required-minutes";
 import { calcExpectedEndTime, calcPeriodsWorkedMinutes } from "./time";
@@ -14,23 +15,6 @@ import type { TodayView } from "./today";
 // endWorkday and getTodayStatus. `now` is a parameter so the tests can set the clock.
 
 const MAX_PERIODS = appConfig.limits.maxWorkPeriodsPerDay;
-
-/** The client, or a transaction's. */
-type Db = Prisma.TransactionClient;
-
-/**
- * Runs a start or a stop in a transaction that holds the member's workday lock, and reads
- * the days only after taking it. Starts and stops of one member then run one after the
- * other: a double tap, a second device or a start just around midnight always sees what
- * the one before it wrote (the count of periods, the worked total, the open day). The
- * lock is released when the transaction ends.
- */
-function withWorkdayLock<T>(memberKey: string, work: (tx: Db) => Promise<T>): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workday:${memberKey}`}))`;
-    return work(tx);
-  });
-}
 
 /**
  * The open day: one with a start and no end. Usually a WORK day, but a half-day absence

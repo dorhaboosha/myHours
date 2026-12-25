@@ -127,7 +127,111 @@
   },
   "days": {
     "title": "ימים",
-    "comingSoon": "כאן יהיו לוח חודשי, הצפייה בכל יום והעריכה שלו."
+    "previousMonth": "החודש הקודם",
+    "nextMonth": "החודש הבא",
+    "legend": {
+      "label": "מקרא",
+      "work": "יום עבודה",
+      "absence": "היעדרות"
+    },
+    "dayLink": {
+      "work": "{date}, יום עבודה",
+      "absence": "{date}, היעדרות",
+      "none": "{date}",
+      "today": "{label}, היום"
+    },
+    "card": {
+      "noRecord": "אין רישום ליום הזה.",
+      "noRecordLabel": "אין רישום",
+      "workDay": "יום עבודה",
+      "openWorkDay": "יום עבודה, פתוח",
+      "noHours": "אין שעות ביום הזה.",
+      "periods": "קטעי היום",
+      "period": "קטע {number}",
+      "now": "עכשיו",
+      "open": "פתוח",
+      "credit": "זיכוי על {type}: {credited}",
+      "debited": "ירד מ{field}: {days}",
+      "tiles": {
+        "worked": "עבדת",
+        "required": "נדרש",
+        "balance": "יתרה"
+      },
+      "actionsLabel": "פעולות על היום"
+    },
+    "actions": {
+      "SET_END_HOUR": "קביעת שעת סיום",
+      "SET_START_AND_END_HOURS": {
+        "NO_RECORD": "הזנת שעות",
+        "ABSENCE_RECORD": "הזנת שעות במקום ההיעדרות",
+        "other": "כל היום כקטע אחד"
+      },
+      "LOG_HOURS": {
+        "none": "הזנת שעות שעבדתי",
+        "some": "הזנת שעות כקטע אחד"
+      },
+      "ADD_WORK_PERIOD": "הוספת קטע",
+      "MARK_ABSENCE": {
+        "NO_RECORD": "סימון היעדרות",
+        "ABSENCE_RECORD": "שינוי ההיעדרות",
+        "HALF_DAY_RECORD": "שינוי ההיעדרות",
+        "HALF_DAY_OPEN_RECORD": "שינוי ההיעדרות",
+        "other": "סימון היעדרות במקום"
+      },
+      "CONVERT_TO_WORK": "הפיכה ליום עבודה רגיל",
+      "editPeriod": "עריכת קטע {number}",
+      "deletePeriod": "מחיקת קטע {number}"
+    },
+    "dialog": {
+      "start": "שעת התחלה",
+      "end": "שעת סיום",
+      "openSince": "הקטע הפתוח התחיל ב-{start}.",
+      "replacesPeriods": "השעות שכבר יש ביום יוחלפו בקטע הזה.",
+      "replacesAbsence": "ההיעדרות תוסר, ומה שירד בגללה מהיתרה יוחזר.",
+      "logHoursKeepsHalfDay": "חצי היום נשאר.",
+      "convertToWork": "חצי היום יוסר, ומה שירד בגללו מהיתרה יוחזר.",
+      "absenceType": "סוג ההיעדרות",
+      "portion": "כמה מהיום?",
+      "portions": {
+        "FULL": "יום מלא",
+        "HALF": "חצי יום"
+      },
+      "eveCoverage": "החברה מכסה חצי מערב החג. מה עם החצי השני?",
+      "eveOptions": {
+        "FULL": "½ יום חופש",
+        "HALF": "עבדתי (או אעבוד)"
+      },
+      "clearsHours": "השעות של היום יימחקו.",
+      "deleteTitle": "מחיקת קטע {number}",
+      "confirmDelete": "למחוק את הקטע {range}?",
+      "confirmDeleteLastWork": "למחוק את הקטע {range}? לא יישארו ביום שעות, ולכן הרישום של היום יימחק.",
+      "confirmDeleteLastHalfDay": "למחוק את הקטע {range}? לא יישארו ביום שעות, ו{type} נשאר.",
+      "delete": "מחיקה"
+    },
+    "saved": {
+      "saved": "נשמר.",
+      "periodDeleted": "הקטע נמחק.",
+      "dayDeleted": "הקטע נמחק. לא נשארו ביום שעות, ולכן הרישום שלו נמחק.",
+      "refund": "הוחזר ל{field}: {days} (היתרה: {balance})",
+      "debit": "ירד מ{field}: {days} (היתרה: {balance})"
+    },
+    "leaveFields": {
+      "VACATION": "ימי החופש",
+      "SICK": "ימי המחלה"
+    },
+    "errors": {
+      "timeRequired": "הזינו שעה.",
+      "typeRequired": "בחרו סוג היעדרות.",
+      "portionRequired": "בחרו יום מלא או חצי יום.",
+      "eveRequired": "בחרו מה עם החצי השני.",
+      "conflict": "היום השתנה בינתיים, וזה מה שיש בו עכשיו. נסו שוב.",
+      "timeFormat": "שעה בפורמט HH:MM, למשל 17:30.",
+      "endBeforeStart": "שעת הסיום צריכה להיות אחרי שעת ההתחלה.",
+      "overlap": "הקטע חופף לקטע {number} ({range}).",
+      "periodLimit": "ביום כבר יש {max} קטעים, המקסימום ליום.",
+      "noSettings": "עוד אין הגדרות. השלימו קודם את ההגדרה הראשונית.",
+      "generic": "השמירה נכשלה. נסו שוב."
+    }
   },
   "summary": {
     "title": "סיכומים",

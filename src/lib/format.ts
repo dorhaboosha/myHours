@@ -36,3 +36,34 @@ const longDate = new Intl.DateTimeFormat("he-IL", {
 export function formatLongDate(date: string): string {
   return longDate.format(new Date(`${date}T00:00:00Z`));
 }
+
+const monthYear = new Intl.DateTimeFormat("he-IL", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** A month ("YYYY-MM") in words: "2026-12" → "דצמבר 2026". */
+export function formatMonthYear(month: string): string {
+  return monthYear.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+const dayMonth = new Intl.DateTimeFormat("he-IL", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** A local date ("YYYY-MM-DD") as a day and month: "2026-12-23" → "23 בדצמבר". */
+export function formatDayMonth(date: string): string {
+  return dayMonth.format(new Date(`${date}T00:00:00Z`));
+}
+
+/**
+ * Text that reads left to right inside a Hebrew sentence (a time range, a negative
+ * number), wrapped in Unicode directional isolates: otherwise "08:00–12:00" shows as
+ * "12:00–08:00" and "-1" as "1-".
+ */
+export function ltrIsolate(text: string): string {
+  return `\u2066${text}\u2069`;
+}
